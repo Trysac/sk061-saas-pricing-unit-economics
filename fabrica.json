@@ -1,0 +1,1 @@
+{"lang": "scala", "package": "io.github.trysac:saas-pricing-unit-economics", "commands": {"install": [["sbt", "--batch", "update"]], "check": [["java", "scripts/Check.java"]]}}
