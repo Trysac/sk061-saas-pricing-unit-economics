@@ -2,29 +2,27 @@
 
 ## Purpose
 
-`io.github.trysac:saas-pricing-unit-economics` is a small, dependency-free Scala 3 library: Compute gross margin, CAC/LTV and plan structure for a technical product from real infra and LLM costs in a costs file. Exact decimal math; all assumptions listed in the output
+`io.github.trysac:saas-pricing-unit-economics` is a small Scala 3 library with a command line front end. It parses a costs file, computes unit economics with exact decimal arithmetic, evaluates rules SK061-R01 to R07, and renders JSON or Markdown. The package is `io.github.trysac.saas_pricing_unit_economics`.
 
 ## Shape
 
 ```text
-caller code --> package io.github.trysac.saas_pricing_unit_economics (src/main/scala)
-                    |
-                    +-- objects and functions that are pure; no I/O, no global mutable state
-                    +-- private helpers (optional)
+Main -> Cli (args, injected read/out/err)
+          |-- Costs.parse -> Yaml.parse (YAML subset)
+          |-- Engine.analyze -> Analysis
+          |-- Engine.findings -> Rules
+          +-- Report.render -> Json / Markdown
 ```
 
-- **Public API**: every public declaration of the package. `private` and `private[saas_pricing_unit_economics]`
-  declarations may change without a major version.
-- **Errors**: invalid input throws an `IllegalArgumentException` subclass of the library (such as
-  `BlankInputException`) documented with `@throws`. The library never prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept an `InputStream`, a `Reader` or a small
-  trait instead of opening resources, and record the choice in an ADR.
+- **Public API**: the public declarations of the package: `Costs`, `Engine`, `Rules`, `Report`, `Markdown`, `Json`, `Fmt`, `Text`, `Cli`, `Yaml`, and the exception classes.
+- **Errors**: invalid input throws `UniteconException` (with a stable `code`) or `BlankInputException`, both `IllegalArgumentException` subclasses. `Cli.run` maps them to exit code 2 and a message on the error stream.
+- **Side effects**: `Cli.readFile` is the only file read; `Main` writes to stdout and stderr. `Cli.run` takes its reader and writers as parameters, so tests run it without I/O.
+- **Determinism**: findings are sorted by rule id and subject; JSON keeps field order.
 
 ## Quality contract
 
-`scripts/Check.java` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
+Tests are described in [TESTING.md](TESTING.md).
 
 ## Decisions
 
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+No architecture decision records are included in the reviewed code.

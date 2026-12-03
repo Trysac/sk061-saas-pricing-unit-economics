@@ -2,28 +2,23 @@
 
 ## Threat model
 
-`io.github.trysac:saas-pricing-unit-economics` is a pure library without I/O. The main risks are:
+`io.github.trysac:saas-pricing-unit-economics` is a library and command line that reads one costs file and writes a report. It makes no network calls, reads no environment variables and never executes the analysed input.
 
-- **Supply chain**: a compromised dependency, sbt plugin or CI action. Mitigation: standard
-  library only, every plugin pinned in `project/plugins.sbt` and every dependency pinned to an
-  exact version in `build.sbt`, every resolved artifact recorded with its checksum in
-  `build.sbt.lock` (the lint gate fails when it is stale), the sbt version pinned in
-  `project/build.properties`, OSV-Scanner over the locked library dependencies and over the whole
-  lockfile in the gates, Dependabot weekly updates, actions pinned by commit SHA, minimal workflow
-  permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Insecure code**: command injection, unsafe deserialization, disabled TLS verification.
-  Mitigation: scalafix and the Scala compiler with warnings as errors, and the factory's Semgrep
-  rules (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and throw
-  explicit, documented exceptions; never deserialize untrusted bytes with `ObjectInputStream`;
-  never start a shell or build a command line from untrusted data (`scala.sys.process` takes a
-  `Seq` of arguments).
+Defended:
 
-## Publishing
+- **Oversized input**: the costs file is limited to 1048576 characters and 5000 lines; larger input is rejected with code `input_too_large` before parsing. `Cli.readFile` checks the file size before reading.
+- **Deep or malformed YAML**: nesting is limited to depth 8; tabs, duplicate keys, bad indentation and unterminated quotes are rejected with code `invalid_yaml`.
+- **Invalid values**: numbers must match a non-negative decimal of at most 15 integer digits and 10 fraction digits; currency must be three upper-case letters; plan count is at most 100; unknown keys are rejected.
+- **Oversized messages**: error messages are truncated to 200 characters.
+- **Markdown injection in tables**: the pipe character is escaped in table cells. JSON strings escape quotes, backslashes and control characters.
+- **Non-determinism**: output order is stable and no clock or environment value enters the report.
 
-Releases are git tags; publishing to Maven Central needs a namespace account and a signing key,
-which are never stored in the repository.
+Not defended:
+
+- **Path choice**: `Cli.readFile` opens any path it is given; it does not restrict directories, follow-up symlinks or special files.
+- **Full YAML**: the parser accepts only a subset of YAML; it does not handle anchors, flow collections or multi-line scalars, so unusual documents are rejected rather than interpreted.
+- **Input contents**: the library cannot verify that the cost figures are correct. Results are projections, and a wrong input gives a wrong result.
+- **Output consumers**: Markdown output is not sanitized beyond table pipe escaping; the caller must treat it as untrusted text if it is rendered.
+- **Dependencies and build**: the build, lock files and supply-chain controls are not part of the reviewed code and are not verified here.
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).

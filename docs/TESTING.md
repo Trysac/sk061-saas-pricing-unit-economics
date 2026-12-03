@@ -3,33 +3,26 @@
 ## Running
 
 ```sh
-sbt test                  # munit suites and ScalaCheck properties
-java scripts/Check.java   # every gate, as CI and the factory run it
+sbt test
 ```
 
 ## Policy
 
-- Statement coverage of the library (measured by scoverage) must stay at or above 80 %; the gate
-  fails below it.
-- Tests exercise the public API. They assert every observable effect: returned values, thrown
-  exceptions (`intercept[T]`) and their messages.
-- Property tests (`property(...)` with `forAll` in a `munit.ScalaCheckSuite`) state invariants such
-  as idempotence or round trips.
-- Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order.
+- Tests exercise the public API and the command line. They assert returned values, exit codes, error codes and output text.
+- Property tests (`property(...)` with `forAll`) check idempotence and absence of surrounding whitespace for `Text.normalize`.
+- Tests are deterministic: no network, no wall clock, no environment reads. Output is compared across two runs.
+- Every rule has at least one positive and one negative case in `EngineSuite`.
 
-## Tiers
+## Tests that exist
 
-- Local tier (every gate run, coverage measured here): unit and property tests, plus conformance
-  on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Tag the test with
-  `test("name".tag(Conformance))`, where `val Conformance = new munit.Tag("conformance")`; the test
-  task excludes the tag unless `FABRICA_CI=1`, while the lint gate always compiles it. The CI
-  `conformance` job sets `FABRICA_CI=1` and runs the full suite. Tools are installed by the
-  optional `ci/conformance-setup.sh` (bash, CI only; verify every download against a pinned
-  SHA-256), and tests skip cleanly (`assume(...)`) when their tool is missing.
+- `EngineSuite.scala`: reference figures against a manual calculation; a table of rule cases (R01 to R07, including boundary values); command filtering; free plans and zero users; two-plan shared fixed costs; invalid costs file cases.
+- `CliSuite.scala`: `margin`, `ltv` and `plans` output and exit codes; findings in JSON and Markdown; byte-identical runs; exact half-up rounding; invalid YAML and invalid costs (exit 2); usage errors; missing files; `--help`; `rules`; `readFile` size and path errors; JSON escaping and nesting; Markdown pipe escaping.
+- `YamlSuite.scala`: parsing of scalars, maps, lists, quotes and comments; CRLF input; invalid documents; nesting depth, character and line limits.
+- `TextSuite.scala`: `Text.normalize` trimming, lower-casing and blank-input rejection.
+- `TextPropertiesSuite.scala`: ScalaCheck properties of `Text.normalize`.
+- `AcceptanceSuite.scala`: acceptance checks on the CLI formats and on documentation files.
+- `Fixtures.scala`: inline sample costs file used by the suites; it is data only and never executed.
 
 ## Layout
 
-Tests live in `src/test/scala/` in the library's package, one `*Suite.scala` class per area.
-Fixtures and golden files go in `src/test/resources/fixtures/`.
+Tests live in `src/test/scala/io/github/trysac/saas_pricing_unit_economics/`, one `*Suite.scala` class per area. Fixtures are inline in `Fixtures.scala`.

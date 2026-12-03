@@ -1,47 +1,65 @@
 # saas-pricing-unit-economics
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Trysac/sk061-saas-pricing-unit-economics/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/sk061-saas-pricing-unit-economics/actions/workflows/ci.yml)
-
-Compute gross margin, CAC/LTV and plan structure for a technical product from real infra and LLM costs in a costs file. Exact decimal math; all assumptions listed in the output
-
-## Problem
-
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+The `unitecon` Scala library and command line compute gross margin, LTV, CAC, CAC payback and break-even users for a SaaS product. Input is a costs file with infrastructure and LLM costs, churn, CAC and candidate plans. Math uses exact `BigDecimal`; figures are rounded half-up to 2 decimals for display. Every assumption is listed in the output. Figures are projections from the stated inputs, not facts. The code makes no network calls, reads no environment variables and does not execute the analysed input.
 
 ## Install
 
-Maven coordinates `io.github.trysac:saas-pricing-unit-economics_3` (Scala 3). Until it is published to Maven
-Central, build it from a release tag through JitPack (`https://jitpack.io`), then declare in
-`build.sbt`:
+Requires JDK 21 and sbt. Package: `io.github.trysac:saas-pricing-unit-economics`, package `io.github.trysac.saas_pricing_unit_economics`. The library has no runtime dependencies beyond the Scala standard library.
 
-```scala
-libraryDependencies += "io.github.trysac" %% "saas-pricing-unit-economics" % "0.1.0"
+```sh
+sbt compile
+sbt test
 ```
-
-Requires Scala 3.9 or newer and Java 21 or newer. No dependencies outside the Scala standard
-library.
 
 ## Usage
 
-```scala
-import io.github.trysac.saas_pricing_unit_economics.Text
-
-// normalize trims surrounding whitespace and lower-cases the text.
-val name = Text.normalize("  Hello World ") // "hello world"
-
-// Blank input is rejected explicitly instead of returning an empty string.
-Text.normalize("   ") // throws BlankInputException ("input is blank")
+```sh
+unitecon margin <costs.yaml> [--format json|md]
+unitecon ltv <costs.yaml> [--format json|md]
+unitecon plans <costs.yaml> [--format json|md]
+unitecon rules [--format json|md]
 ```
 
-## Documentation
+Library example (the same path the CLI uses):
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+```scala
+import io.github.trysac.saas_pricing_unit_economics.*
 
-## License
+val costs = Costs.parse(Cli.readFile("costs.yaml"))
+val analysis = Engine.analyze(costs)
+val findings = Engine.findings(costs, analysis, Command.Ltv)
+println(Report.render(Command.Ltv, costs, analysis, findings, OutputFormat.Md))
+```
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+Output excerpt for a costs file with one plan at 50 and 100 users, churn 0.05, CAC 100:
+
+```text
+- ltv: 800.00
+- ltv_cac: 8.00
+- payback_months: 2.50
+```
+
+Public API summary:
+
+- `Costs.parse(source: String): Costs` validates a costs file. Throws `UniteconException` with code `invalid_input` or `invalid_yaml`, or `input_too_large`.
+- `Engine.analyze(costs: Costs): Analysis` computes margin, break-even, LTV, LTV/CAC and payback. Undefined values are `None`.
+- `Engine.findings(costs, analysis, cmd: Command): List[Finding]` evaluates rules SK061-R01 to R07 for a command.
+- `Report.render(...)` and `Report.rules(fmt)` render JSON or Markdown.
+- `Cli.run(args, read, out, err): Int` returns the exit code; `Cli.readFile(path)` reads a UTF-8 file up to 1048576 characters.
+- `Text.normalize(input): String` trims and lower-cases text; throws `BlankInputException` for blank input.
+
+Limits: input at most 1048576 characters and 5000 lines, nesting depth 8, at most 100 plans, plan names at most 100 characters, churn in (0, 1], CAC above 0, `margin_threshold` default 70 and at most 100.
+
+Rules SK061-R01 to SK061-R07 are listed by `unitecon rules`. The `margin` command evaluates R01, R02, R06 and R07; `ltv` evaluates R03, R04, R05 and R07; `plans` evaluates all rules.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No findings |
+| 1 | One or more findings |
+| 2 | Usage error or invalid input |
+
+## Security
+
+See [docs/SECURITY.md](docs/SECURITY.md) for the threat model and its limits.
