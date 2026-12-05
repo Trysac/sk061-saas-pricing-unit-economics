@@ -1,6 +1,8 @@
 ---
 name: saas-pricing-unit-economics
 description: "Compute gross margin, CAC/LTV and plan structure for a technical product from real infra and LLM costs in a costs file. Exact decimal math; all assumptions listed in the output. Use when pricing a technical product or checking its margin, CAC and LTV."
+metadata:
+  version: "1.0.0"
 ---
 
 # saas-pricing-unit-economics (lite)
@@ -12,6 +14,14 @@ description: "Compute gross margin, CAC/LTV and plan structure for a technical p
 - "LTV and CAC of my product."
 - "Design the Free, Pro and Team plans."
 - A `costs.yaml` file is present.
+
+## When NOT to use
+
+- Optimizing LLM token spend itself: use llm-finops.
+- Cutting cloud commitments: use finops-savings-plan.
+- Market research or competitor pricing: the skill computes margins from your costs file and has no market data.
+- Build, buy or adopt decisions for a component: use build-vs-buy-decision.
+- Revenue forecasts for investors: outputs are unit economics with listed assumptions, not a financial model.
 
 ## Agent flow
 
