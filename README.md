@@ -11,6 +11,10 @@ sbt compile
 sbt test
 ```
 
+## Use it in an agent
+
+To use it in an agent, copy the folder `skill/saas-pricing-unit-economics/` to where it looks for skills (Claude Code: `~/.claude/skills/`), start a new session and ask for the task ("At what price do I sell this?") or call `/saas-pricing-unit-economics`.
+
 ## Usage
 
 ```sh
